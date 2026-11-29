@@ -1,6 +1,6 @@
 {
   "name": "@lee12sen/oss-week8-packages",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Week 8 assignment - GitHub Packages (npm/Docker), Dependabot, security scan",
   "main": "index.js",
   "files": [
