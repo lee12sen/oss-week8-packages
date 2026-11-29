@@ -1,5 +1,5 @@
 # PDF 14p Dockerfile 기반 (Node 18은 EOL이라 20 사용)
-FROM node:20-alpine
+FROM node:26-alpine
 
 WORKDIR /app
 
