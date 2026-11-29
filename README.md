@@ -81,4 +81,6 @@ docker compose up -d
 `express@4.18.2`를 일부러 고정해 두었습니다 (취약점 7건).
 1. 스캔이 이슈 "🔒 [Security] 의존성 취약점 N건 발견"을 자동으로 만듦
 2. Dependabot이 express를 4.x 최신 버전으로 올리는 minor PR을 만들고, CI가 통과하면 자동 머지됨
-3. main에서 다시 스캔하면 취약점이 0건이 되어 이슈가 자동으로 닫힘
+3. 개발 의존성 `nodemon`에서 쓰는 `minimatch`의 moderate 취약점 2건이 남음. nodemon 최신 버전도 `^10`을 요구하는데 패치 버전은 11.x에만 있어서 Dependabot 보안 업데이트가 실패함
+   → `package.json`의 `"overrides": { "minimatch": "^11.0.9" }`로 강제로 올린 뒤 nodemon이 정상 동작하는지 확인함
+4. main에서 다시 스캔하면 취약점이 0건이 되어 이슈가 자동으로 닫힘 (#2: 7건 → 2건 → 0건, 자동 종료)
