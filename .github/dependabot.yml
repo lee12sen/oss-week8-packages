@@ -1,0 +1,54 @@
+# TASK 03 - PDF 19~20p: Dependabot 정책 (스케줄 / 그룹 / 무시 조건 / 버전 전략)
+# ※ PDF 20p의 `auto-merge:` 키는 dependabot.yml 스키마에 없는 옵션이라 넣으면 설정 오류가 난다.
+#   자동 머지는 .github/workflows/dependabot-auto-merge.yml 에서 처리한다 (PDF 21p).
+version: 2
+updates:
+  # NPM 의존성
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Seoul"
+    open-pull-requests-limit: 5
+    versioning-strategy: increase
+    labels:
+      - "dependencies"
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(dev-deps)"
+    # 무시 조건: 메이저 업그레이드(Breaking Change)는 수동 검토
+    ignore:
+      - dependency-name: "express"
+        versions: ["5.x"]
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    # 그룹 업데이트: 개발 의존성의 minor/patch 는 하나의 PR로 묶음
+    groups:
+      development-dependencies:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
+      production-dependencies:
+        dependency-type: "production"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Docker 베이스 이미지
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+
+  # GitHub Actions 버전
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"

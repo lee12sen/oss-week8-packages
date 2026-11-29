@@ -1,0 +1,9 @@
+# PDF 16p: GitHub Packages(ghcr.io)에 올라간 이미지를 받아 실행
+services:
+  app:
+    image: ghcr.io/lee12sen/oss-week8-packages:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+    restart: always

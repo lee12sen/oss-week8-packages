@@ -1,0 +1,7 @@
+node_modules/
+dist/
+audit-report.json
+snyk-report.json
+snyk.sarif
+security-report.md
+.env

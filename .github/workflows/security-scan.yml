@@ -1,0 +1,113 @@
+# TASK 04 - PDF 24~25p: npm audit + Snyk + CodeQL 보안 스캔
+#   - 결과를 Actions Summary(리포트) + Artifact 로 남기고
+#   - 취약점이 있으면 "security-scan" 라벨의 Issue 를 자동 생성/갱신, 없으면 자동 종료
+#   - Snyk / CodeQL 결과는 SARIF 로 Security 탭(Code scanning)에 업로드
+name: Security Scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 0 * * 1' # 매주 월요일 09:00 KST
+  workflow_dispatch:
+
+jobs:
+  dependency-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      security-events: write
+    env:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+
+      # 1. NPM Audit (PDF 25p: 기본 보안 검사, moderate 이상이면 실패 표시)
+      - name: Run npm audit
+        id: audit
+        run: npm audit --audit-level=moderate
+        continue-on-error: true
+
+      - name: Export npm audit JSON (PDF 24p)
+        run: npm audit --json > audit-report.json || true
+
+      # 2. Snyk Security (SNYK_TOKEN 시크릿이 있을 때만 실행)
+      - name: Run Snyk to check for vulnerabilities
+        if: env.SNYK_TOKEN != ''
+        uses: snyk/actions/node@master
+        continue-on-error: true
+        with:
+          args: --severity-threshold=high --json-file-output=snyk-report.json --sarif-file-output=snyk.sarif
+
+      # 3. Snyk 결과를 Security 탭에 업로드
+      - name: Upload Snyk SARIF file
+        if: always() && hashFiles('snyk.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: snyk.sarif
+          category: snyk
+
+      # 4. 리포트 생성 (Summary + Artifact)
+      - name: Build security report
+        id: report
+        run: |
+          node scripts/security-report.js audit-report.json snyk-report.json > security-report.md
+          cat security-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-report
+          path: |
+            security-report.md
+            audit-report.json
+            snyk-report.json
+          if-no-files-found: ignore
+
+      # 5. Issue 자동화 (PR 에서는 실행하지 않음 - main / 스케줄 / 수동 실행만)
+      - name: Create or update security issue
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TOTAL: ${{ steps.report.outputs.total }}
+        run: |
+          gh label create security-scan --color B60205 --description "Automated security scan" --force
+          ISSUE=$(gh issue list --label security-scan --state open --json number --jq '.[0].number')
+
+          if [ "${TOTAL:-0}" -gt 0 ]; then
+            if [ -z "$ISSUE" ]; then
+              gh issue create --title "🔒 [Security] 의존성 취약점 ${TOTAL}건 발견" \
+                --label security-scan --body-file security-report.md
+            else
+              gh issue edit "$ISSUE" --title "🔒 [Security] 의존성 취약점 ${TOTAL}건 발견" --body-file security-report.md
+              gh issue comment "$ISSUE" --body "🔁 재스캔 결과: 취약점 ${TOTAL}건 (${GITHUB_SHA::7}) - 본문을 최신 리포트로 갱신했습니다."
+            fi
+          elif [ -n "$ISSUE" ]; then
+            gh issue comment "$ISSUE" --body "✅ 재스캔 결과 취약점이 0건입니다 (${GITHUB_SHA::7}). 이슈를 자동으로 닫습니다."
+            gh issue close "$ISSUE"
+          else
+            echo "No vulnerabilities - nothing to report."
+          fi
+
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: codeql

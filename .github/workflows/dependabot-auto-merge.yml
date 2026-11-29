@@ -1,0 +1,38 @@
+# TASK 03 - PDF 21p: Dependabot PR 중 minor / patch 업데이트만 자동 머지
+# 자동 머지 조건
+#   1) PR 작성자가 dependabot[bot]
+#   2) 업데이트 종류가 semver-minor 또는 semver-patch (major 는 사람이 검토)
+#   3) 브랜치 보호 규칙의 필수 체크(CI / test)가 통과해야 실제로 머지됨 (--auto)
+name: Dependabot Auto-Merge
+
+on: pull_request
+
+permissions:
+  pull-requests: write
+  contents: write
+
+jobs:
+  auto-merge:
+    runs-on: ubuntu-latest
+    if: github.actor == 'dependabot[bot]'
+
+    steps:
+      - name: Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Show update info
+        run: |
+          echo "dependencies : ${{ steps.metadata.outputs.dependency-names }}"
+          echo "update-type  : ${{ steps.metadata.outputs.update-type }}"
+
+      - name: Auto-merge for minor/patch
+        if: |
+          steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

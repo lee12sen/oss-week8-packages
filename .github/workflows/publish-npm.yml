@@ -1,0 +1,38 @@
+# TASK 01 - PDF 11p: Release 생성 시 GitHub Packages(npm)에 자동 배포
+name: Publish NPM Package
+
+on:
+  release:
+    types: [created]
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@lee12sen'
+
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
+      - name: Check tag matches package.json version
+        if: github.event_name == 'release'
+        run: |
+          PKG_VERSION="v$(node -p "require('./package.json').version")"
+          echo "release tag: ${{ github.event.release.tag_name }} / package.json: $PKG_VERSION"
+          test "${{ github.event.release.tag_name }}" = "$PKG_VERSION"
+
+      - name: Publish to GitHub Packages
+        run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
